@@ -23,14 +23,10 @@ Core functionality for a voice AI project: continuous listening voice assistant 
 ```bash
 # Using uv (recommended)
 uv sync
-
-# Or using pip (legacy)
-pip install -r requirements.txt
 ```
 
 2. **Download TTS models:**
 ```bash
-cd ..
 ./scripts/setup_models.sh
 ```
 
@@ -62,26 +58,22 @@ Ensure Ollama is listening on the default API port (11434) so voice-core can con
 **Basic usage (GPU):**
 ```bash
 # Using uv
-uv run python main.py
-
-# Or activate venv first
-source .venv/bin/activate
-python main.py
+uv run main.py
 ```
 
 **CPU mode:**
 ```bash
-uv run python main.py --device cpu
+uv run main.py --device cpu
 ```
 
 **List audio devices:**
 ```bash
-uv run python main.py --list-devices
+uv run main.py --list-devices
 ```
 
 **Custom settings:**
 ```bash
-uv run python main.py \
+uv run main.py \
   --device gpu \
   --whisper-model base \
   --model llama3.2:latest \
