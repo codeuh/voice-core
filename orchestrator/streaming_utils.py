@@ -253,26 +253,3 @@ class SentenceSplitter:
             return cleaned_remaining
 
         return ""
-
-    def reset(self) -> None:
-        """Reset the splitter state."""
-        self.buffer = ""
-        self._sentence_count = 0
-
-    def get_buffer_size(self) -> int:
-        """
-        Get the current buffer size.
-
-        Returns:
-            Number of characters in the buffer
-        """
-        return len(self.buffer)
-
-    def has_buffered_content(self) -> bool:
-        """
-        Check if there is any content in the buffer.
-
-        Returns:
-            True if buffer is non-empty, False otherwise
-        """
-        return bool(self.buffer.strip())
