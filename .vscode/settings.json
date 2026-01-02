@@ -1,0 +1,16 @@
+{
+  "python.analysis.diagnosticSeverityOverrides": {
+    // Ignore "partially unknown" type errors from third-party libraries
+    "reportUnknownVariableType": "none",
+    "reportUnknownParameterType": "none",
+    "reportUnknownArgumentType": "none",
+    "reportUnknownMemberType": "none",
+    "reportUnknownLambdaType": "none",
+    
+    // Keep other strict checks enabled for your code
+    "reportMissingTypeStubs": "none",  // Suppress "stub file not found" warnings
+    
+    // Allow attribute access on objects with unknown types (from third-party libs)
+    "reportAttributeAccessIssue": "none"
+  }
+}
