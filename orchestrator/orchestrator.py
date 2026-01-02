@@ -12,13 +12,16 @@ import logging
 import queue
 import threading
 import time
-from typing import Optional
+from typing import Any, Optional, Tuple
 
 import numpy as np
 
+from ears.stt import EarsModule
+from brain.llm import BrainModule
+from voice.tts import VoiceModule
 from .audio_queue import AudioQueue
 from .cancellation import CancellationToken
-from .constants import SENTENCE_QUEUE_MAX_SIZE, MIN_PARTIAL_TRANSCRIPTION_LENGTH
+from .constants import SENTENCE_QUEUE_MAX_SIZE
 from .streaming_utils import SentenceSplitter
 
 logger = logging.getLogger(__name__)
@@ -37,9 +40,9 @@ class Orchestrator:
 
     def __init__(
         self,
-        ears,
-        brain,
-        voice,
+        ears: EarsModule,
+        brain: BrainModule,
+        voice: VoiceModule,
         sentence_min_tokens: int = 5,
         audio_queue_depth: int = 10,
     ):
@@ -68,7 +71,7 @@ class Orchestrator:
         self.is_speaking_flag = threading.Event()
 
         # Sentence queue for streaming TTS
-        self.sentence_queue = queue.Queue(maxsize=SENTENCE_QUEUE_MAX_SIZE)
+        self.sentence_queue: queue.Queue[Tuple[Optional[str], dict[str, Any]]] = queue.Queue(maxsize=SENTENCE_QUEUE_MAX_SIZE)
 
         # Audio queue for streaming TTS
         self.audio_queue = AudioQueue(max_depth=audio_queue_depth)
@@ -170,7 +173,7 @@ class Orchestrator:
         """
         logger.info("Listener thread started")
 
-        def on_voice_detected(audio: np.ndarray, cached_text: Optional[str], streaming_metrics: dict):
+        def on_voice_detected(audio: np.ndarray, cached_text: Optional[str], streaming_metrics: dict[str, Any]) -> None:
             """Callback invoked when voice is detected."""
             # Try to use cached transcription first, otherwise transcribe
             if cached_text:

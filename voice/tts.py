@@ -11,12 +11,13 @@ Responsibilities:
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
-import onnxruntime as ort
+import onnxruntime as ort  # type: ignore[import-untyped]
 from kokoro_onnx import Kokoro
 
+from orchestrator.cancellation import CancellationToken
 from .text_utils import clean_markdown
 
 logger = logging.getLogger(__name__)
@@ -161,7 +162,7 @@ class VoiceModule:
         Returns:
             Concatenated audio buffer or None on failure
         """
-        chunks = []
+        chunks: list[str] = []
         current_pos = 0
 
         while current_pos < len(text):
@@ -185,7 +186,7 @@ class VoiceModule:
         logger.info(f"Chunked text into {len(chunks)} parts for synthesis")
 
         # Synthesize each chunk
-        audio_chunks = []
+        audio_chunks: list[np.ndarray] = []
         for i, chunk in enumerate(chunks):
             logger.debug(f"Synthesizing chunk {i + 1}/{len(chunks)}: '{chunk[:50]}...'")
             try:
@@ -260,7 +261,7 @@ class VoiceModule:
 
         return resampled.astype(np.float32)
 
-    def play_audio_interruptible(self, audio: np.ndarray, cancellation_token) -> bool:
+    def play_audio_interruptible(self, audio: np.ndarray, cancellation_token: CancellationToken) -> bool:
         """
         Play synthesized audio with interruption support.
 
@@ -281,14 +282,14 @@ class VoiceModule:
 
         import sounddevice as sd
 
-        if audio is None or len(audio) == 0:
+        if len(audio) == 0:
             logger.warning("Empty audio buffer provided for interruptible playback")
             return True
 
         try:
             # Prepare audio for system compatibility
             device_info = sd.query_devices(self.output_device, "output")
-            system_sample_rate = int(device_info["default_samplerate"])
+            system_sample_rate = int(device_info["default_samplerate"])  # type: ignore[index, arg-type]
 
             # Resample if needed
             if self.sample_rate != system_sample_rate:
@@ -308,7 +309,7 @@ class VoiceModule:
             playback_finished = threading.Event()
             was_cancelled = False
 
-            def callback(outdata, frames, time_info, status):
+            def callback(outdata: np.ndarray, frames: int, time_info: Any, status: Any) -> None:
                 nonlocal current_frame, was_cancelled
 
                 # Check for cancellation
@@ -354,9 +355,10 @@ class VoiceModule:
                 stream_params["device"] = self.output_device
 
             # Play with interruption support
-            with sd.OutputStream(**stream_params) as stream:
+            with sd.OutputStream(**stream_params) as stream:  # type: ignore[arg-type]
                 # Wait for playback to finish or be cancelled
                 playback_finished.wait(timeout=total_frames / playback_rate + 5)
+                _ = stream  # Keep reference to prevent premature closure
 
             if was_cancelled:
                 logger.info("Audio playback was interrupted")

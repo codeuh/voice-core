@@ -19,8 +19,12 @@ from enum import Enum, auto
 from typing import Any, Callable, Dict, Optional
 
 import numpy as np
-import sounddevice as sd
-from faster_whisper import WhisperModel
+import sounddevice as sd  # type: ignore[import-untyped]
+from faster_whisper import WhisperModel  # type: ignore[import-untyped]
+
+from orchestrator.cancellation import CancellationToken
+
+from orchestrator.cancellation import CancellationToken
 
 logger = logging.getLogger(__name__)
 
@@ -73,15 +77,15 @@ class PartialTranscriptionCache:
 class AudioSegmentBuffer:
     """Thread-safe buffer for accumulating audio segments with VAD state."""
 
-    def __init__(self, enable_streaming=False, sample_rate=16000):
-        self.buffer = []
+    def __init__(self, enable_streaming: bool = False, sample_rate: int = 16000) -> None:
+        self.buffer: list[np.ndarray] = []
         self.lock = threading.Lock()
         self.state = VADState.SILENCE
         self.silence_counter = 0
         self.segment_ready = threading.Event()
         self.enable_streaming = enable_streaming
         self.last_partial_transcription = ""
-        self.speech_start_time = 0
+        self.speech_start_time: float = 0.0
         self.sample_rate = sample_rate
 
         # Caching infrastructure for streaming transcriptions
@@ -162,7 +166,7 @@ class AudioSegmentBuffer:
                 return np.concatenate(self.buffer, axis=0).flatten()
             return None
 
-    def finalize_cache(self, transcribe_fn: Callable, min_duration: float = 0.3) -> None:
+    def finalize_cache(self, transcribe_fn: Callable[[np.ndarray], Optional[str]], min_duration: float = 0.3) -> None:
         """
         Do final transcription and update cache (called from main loop, not audio callback).
 
@@ -295,7 +299,7 @@ class EarsModule:
         Returns:
             Transcribed text or None on failure
         """
-        if audio is None or len(audio) == 0:
+        if len(audio) == 0:
             logger.warning("Empty audio buffer provided")
             return None
 
@@ -337,8 +341,8 @@ class EarsModule:
 
     def listen_continuous(
         self,
-        audio_callback: Callable[[np.ndarray], None],
-        cancellation_token,
+        audio_callback: Callable[[np.ndarray, Optional[str], Dict[str, Any]], None],
+        cancellation_token: CancellationToken,
         is_speaking_flag: threading.Event,
     ) -> None:
         """
@@ -414,10 +418,9 @@ class EarsModule:
 
         # Energy level tracking (for visualization)
         last_energy_emit_time = 0
-        energy_emit_interval = 0.2  # Emit every 200ms (~5Hz)
 
         # Define streaming callback (runs in PortAudio thread)
-        def audio_stream_callback(indata, frames, time_info, status):
+        def audio_stream_callback(indata: np.ndarray, frames: int, time_info: Any, status: Any) -> None:
             nonlocal last_energy_emit_time, streaming_thread, streaming_stop_event
 
             if status:
@@ -434,8 +437,6 @@ class EarsModule:
             energy = np.sqrt(np.mean(indata**2))
             is_speech = energy >= current_threshold * 0.1
 
-            # Emit audio energy level events (throttled to ~10Hz)
-            current_time = time.time()
             # VAD state machine
             with segment_buffer.lock:
                 if segment_buffer.state == VADState.SILENCE:
@@ -548,7 +549,7 @@ class EarsModule:
 
         return audio
 
-    def get_audio_devices(self) -> list[dict]:
+    def get_audio_devices(self) -> list[dict[str, Any]]:
         """
         Get list of available audio input devices.
 
@@ -556,16 +557,16 @@ class EarsModule:
             List of device information dictionaries
         """
         devices = sd.query_devices()
-        input_devices = []
+        input_devices: list[dict[str, Any]] = []
 
         for i, device in enumerate(devices):
-            if device["max_input_channels"] > 0:
+            if device["max_input_channels"] > 0:  # type: ignore[index]
                 input_devices.append(
                     {
                         "index": i,
-                        "name": device["name"],
-                        "channels": device["max_input_channels"],
-                        "sample_rate": device["default_samplerate"],
+                        "name": device["name"],  # type: ignore[index]
+                        "channels": device["max_input_channels"],  # type: ignore[index]
+                        "sample_rate": device["default_samplerate"],  # type: ignore[index]
                     }
                 )
 
@@ -607,72 +608,3 @@ class EarsModule:
             return False
 
 
-
-def test_ears_module():
-    """Simple test function for the Ears module."""
-    import sys
-    from pathlib import Path
-
-    # Add src to path for imports
-    sys.path.insert(0, str(Path(__file__).parent.parent))
-    from orchestrator.cancellation import CancellationToken
-
-    # Configure logging
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
-
-    # Initialize ears module
-    # Use CPU if GPU is not available
-    try:
-        ears = EarsModule(model_size="base", device="cuda")
-    except Exception:
-        logger.warning("CUDA not available, falling back to CPU")
-        ears = EarsModule(model_size="base", device="cpu", compute_type="int8")
-
-    # List available audio devices
-    print("\nAvailable audio input devices:")
-    devices = ears.get_audio_devices()
-    for device in devices:
-        print(f"  [{device['index']}] {device['name']} ({device['channels']} channels)")
-
-    # Test microphone
-    print("\nTesting microphone...")
-    if ears.test_microphone(duration=2.0):
-        print("Microphone test passed!")
-    else:
-        print("Microphone test failed - check your audio setup")
-        return
-
-    # Test continuous listening with transcription
-    print("\nSpeak now (will capture one utterance)...")
-    captured_audio = None
-    cancellation_token = CancellationToken()
-    is_speaking_flag = threading.Event()
-
-    def audio_callback(audio: np.ndarray):
-        nonlocal captured_audio
-        captured_audio = audio
-        # Cancel listening after capturing one segment
-        cancellation_token.cancel()
-
-    # Start continuous listening
-    ears.listen_continuous(
-        audio_callback=audio_callback,
-        cancellation_token=cancellation_token,
-        is_speaking_flag=is_speaking_flag,
-    )
-
-    if captured_audio is not None:
-        print("Transcribing...")
-        text = ears.transcribe(captured_audio)
-        if text:
-            print(f"Transcription: {text}")
-        else:
-            print("No speech detected")
-    else:
-        print("Failed to record audio")
-
-
-if __name__ == "__main__":
-    test_ears_module()

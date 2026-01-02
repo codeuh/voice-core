@@ -34,7 +34,7 @@ def setup_logging(level: str = "INFO") -> None:
 
 def list_audio_devices() -> None:
     """List available audio devices."""
-    import sounddevice as sd
+    import sounddevice as sd  # type: ignore[import-untyped]
     print("\nAvailable Audio Devices:")
     print(sd.query_devices())
     sys.exit(0)

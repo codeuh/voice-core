@@ -12,10 +12,11 @@ Responsibilities:
 
 import logging
 import threading
-from datetime import datetime
 from typing import Iterator, Optional
 
 import ollama
+
+from orchestrator.cancellation import CancellationToken
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ class BrainModule:
             ) from e
 
     def generate_response_stream_cancellable(
-        self, user_input: str, cancellation_token
+        self, user_input: str, cancellation_token: CancellationToken
     ) -> Iterator[str]:
         """
         Generate a streaming response with cancellation support.
@@ -180,9 +181,10 @@ class BrainModule:
                     return
 
                 content = chunk.message.content
-                response_chunks.append(content)
-                chunk_count += 1
-                yield content
+                if content:
+                    response_chunks.append(content)
+                    chunk_count += 1
+                    yield content
 
             # Combine chunks efficiently (O(N) instead of O(N²))
             full_response = "".join(response_chunks)
@@ -259,7 +261,7 @@ class BrainModule:
                 },
             )
 
-            full_response = response.message.content
+            full_response = response.message.content or ""
 
             # Update history if requested
             if update_history:

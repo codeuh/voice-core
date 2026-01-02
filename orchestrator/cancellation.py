@@ -12,6 +12,7 @@ Responsibilities:
 
 import logging
 import threading
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class CancellationToken:
         self._event.clear()
         logger.debug("Cancellation token reset")
 
-    def wait(self, timeout: float = None) -> bool:
+    def wait(self, timeout: Optional[float] = None) -> bool:
         """
         Block until cancellation is signaled or timeout expires.
 
@@ -73,6 +74,6 @@ class CancellationToken:
         self.reset()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Optional[type[BaseException]], exc_val: Optional[BaseException], exc_tb: Optional[object]) -> None:
         """Context manager exit - no cleanup needed."""
         pass
