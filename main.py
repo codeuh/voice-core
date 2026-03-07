@@ -17,7 +17,7 @@ from pathlib import Path
 from ears import EarsModule
 from brain import BrainModule
 from voice import VoiceModule
-from orchestrator import Orchestrator
+from orchestrator.orchestrator import Orchestrator
 
 
 def setup_logging(level: str = "INFO") -> None:
